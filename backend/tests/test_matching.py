@@ -21,6 +21,13 @@ class _Session:
         return _Result()
 
 
+
+"""I use pytest to verify the backend’s logic, 
+    including symptom matching, disease scoring, safety rules, and API event formatting. 
+    Each test provides an input and checks the result against an expected value using assertions. 
+    I connected these tests to GitHub Actions so they run automatically on pushes and pull requests.
+"""
+
 @pytest.mark.asyncio
 async def test_trigram_query_uses_postgres_similarity_operator_once():
     """`text()` sends `%` literally; `%%` is an undefined PostgreSQL operator."""

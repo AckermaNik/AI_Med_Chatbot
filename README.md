@@ -274,6 +274,10 @@ Copy backend/.env.example to backend/.env.
 
 ## Testing
 
+GitHub Actions runs backend tests, frontend lint/build checks, and Docker builds
+on pushes and pull requests. See [the CI/CD walkthrough](docs/CI_CD.md) to watch
+a run and connect Render deployment after successful checks.
+
 Run backend tests:
 
 ~~~powershell

@@ -174,11 +174,6 @@ def _defer_until_next_round(name: str, batch_names: set[str]) -> bool:
     A result does not exist until the current batch has finished, so a dependent
     tool must wait for Gemini's next response.
     """
-    # A symptom search establishes the current-turn input. Hold every other
-    # tool until its result is known so an empty search can end the turn without
-    # executing or displaying downstream tools.
-    if name != "search_symptoms" and "search_symptoms" in batch_names:
-        return True
 
     dependencies = {
         "diagnose": {"search_symptoms"},

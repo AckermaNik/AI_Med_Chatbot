@@ -2,6 +2,7 @@ services:
   - type: web
     name: medai-clinic-api
     runtime: docker
+    autoDeployTrigger: checksPass
     plan: free
     region: frankfurt
     dockerfilePath: ./backend/Dockerfile

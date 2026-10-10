@@ -126,7 +126,7 @@ def score_one(
     mu: float,
 ) -> float:
     """It takes the set of user symptoms, a single disease profile, the global symptom dictionary, 
-    the user's penalty score (), and a baseline penalty (mu).
+    the user's penalty score and a baseline penalty (mu).
     It computes the core cosine-like similarity score. It calculates the numerator (the overlapping match) 
     and divides it by the denominator (the reality check penalty combining norm_u and the disease's evidence mass).
     It returns a final float score between 0.0 and 1.0 for this specific disease.
