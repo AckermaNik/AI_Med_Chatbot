@@ -25,7 +25,7 @@ database migration, or deployment health check. Passing CI does not validate
 medical accuracy. The backend requirements use version ranges, so Python
 dependency resolution can change between runs.
 
-## Watch your first run
+## Run
 
 1. Commit and push the workflow, this guide, and the `render.yaml` change to GitHub.
 2. Open the repository's **Actions** tab and select **CI**.
