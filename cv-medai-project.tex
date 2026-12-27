@@ -1,0 +1,29 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\providecommand{\resumeItem}[1]{\item #1}
+\providecommand{\resumeItemListStart}{\begin{itemize}[leftmargin=*, nosep, topsep=4pt]}
+\providecommand{\resumeItemListEnd}{\end{itemize}}
+
+\begin{document}
+
+% Copy the following project entry into your CV.
+% Add your actual demo URL using \href{YOUR-DEMO-URL}{Demo}.
+\textbf{MedAi Clinic -- Symptom Triage Chatbot}
+\hfill Aug.\ 2026 -- Present\\
+\textit{Python, FastAPI, PostgreSQL, SQLAlchemy, Docker, Nginx}
+\hfill \href{https://github.com/AckermaNik/AI_Med_Chatbot}{GitHub}
+
+\resumeItemListStart
+  \resumeItem{\textbf{Built an asynchronous FastAPI triage backend} with urgent symptom checks before LLM calls, concurrent tool execution, dependency handling, and a ten-round limit; streamed responses and tool activity via SSE through Nginx with buffering disabled.}
+  \resumeItem{\textbf{Engineered a 3-stage symptom resolution pipeline} cascading from exact alias resolution to dense vector search (\texttt{all-MiniLM-L6-v2} via ONNX Runtime with \texttt{pgvector}) and fuzzy \texttt{pg\_trgm} trigram SQL fallbacks.}
+  \resumeItem{\textbf{Implemented a deterministic condition-ranking engine} using IDF-weighted symptom evidence and Maximal Marginal Relevance (MMR) to balance symptom relevance and candidate diversity.}
+  \resumeItem{\textbf{Built an idempotent ETL pipeline} using pandas and SQLAlchemy 2.0 to normalize 5,600+ disease--symptom relationships; managed schema migrations with Alembic and configured the backend, database, and frontend with Docker Compose.}
+  \resumeItem{\textbf{Configured GitHub Actions} to run pytest suites covering symptom matching, ranking, tool dependencies and API event formats, alongside frontend checks and Docker build validation.}
+\resumeItemListEnd
+
+\end{document}

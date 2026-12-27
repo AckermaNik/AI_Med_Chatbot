@@ -151,9 +151,21 @@ def build_client() -> genai.Client:
     return genai.Client(api_key=settings.gemini_api_key)
 
 
-def user_turn(text: str) -> types.Content:
-    """Wrap plain user text in Gemini's required conversation-message format."""
-    return types.Content(role="user", parts=[types.Part(text=text)])
+def _merge_matched_symptoms(
+    active_symptoms: list[str], calls: list[Any], results: list[dict[str, Any]]
+) -> bool:
+    """Keep positive symptoms across follow-up turns and report new matches."""
+    matched = [
+        item.get("name")
+        for call, result in zip(calls, results)
+        if call.name == "search_symptoms"
+        for item in result.get("matched") or []
+        if item.get("name")
+    ]
+    for name in matched:
+        if name not in active_symptoms:
+            active_symptoms.append(name)
+    return bool(matched)
 
 
 def _defer_until_next_round(name: str, batch_names: set[str]) -> bool:
@@ -183,23 +195,6 @@ def _defer_until_next_round(name: str, batch_names: set[str]) -> bool:
     return bool(dependencies.get(name, set()) & batch_names)
 
 
-def _merge_matched_symptoms(
-    active_symptoms: list[str], calls: list[Any], results: list[dict[str, Any]]
-) -> bool:
-    """Keep positive symptoms across follow-up turns and report new matches."""
-    matched = [
-        item.get("name")
-        for call, result in zip(calls, results)
-        if call.name == "search_symptoms"
-        for item in result.get("matched") or []
-        if item.get("name")
-    ]
-    for name in matched:
-        if name not in active_symptoms:
-            active_symptoms.append(name)
-    return bool(matched)
-
-
 async def _dispatch_in_batch(
     session: AsyncSession, name: str, args: dict[str, Any], batch_names: set[str]
 ) -> dict[str, Any]:
@@ -216,13 +211,13 @@ async def _dispatch_in_batch(
     return await dispatch(session, name, args)
 
 
-# runs in a WHILE TRUE loop
+# runs in a WHILE TRUE loop in main.py
 async def run_turn( 
     session: AsyncSession,
     client: genai.Client,
     history: list[types.Content],
     message: str,
-    active_symptoms: list[str] | None = None,
+    active_symptoms: list[str] | None = None, # shared between main.py and run_turn() by reference
 ) -> AsyncIterator[Event]:
     """Run one user message through the model-and-tools loop.
 
@@ -233,7 +228,8 @@ async def run_turn(
     settings = get_settings()  # API model name and other application settings.
     config = tool_config()  # Gemini tool declarations and system prompt.
     active_symptoms = active_symptoms if active_symptoms is not None else []
-    history.append(user_turn(message))  # Add this new message before asking Gemini.
+    
+    history.append(types.Content(role="user", parts=[types.Part(text=message)]))
 
     turn = Turn()  # Temporary Object to collect all activity and the final reply for this message.
 
@@ -306,6 +302,7 @@ async def run_turn(
             yield Event("message", turn)  # Give the caller the completed response.
             return
 
+        print(response)
         # Save Gemini's tool-request message exactly as returned by the API.
         history.append(response.candidates[0].content)
 
@@ -355,7 +352,8 @@ async def run_turn(
 
             parts.append(
                 types.Part.from_function_response(name=call.name, response=result)
-            )  # Convert ordinary Python data to Gemini's tool-response format.
+            )
+            
 
         # A negative answer to a follow-up question is not a new symptom, but it
         # also does not invalidate the positive symptoms already reported. Keep
@@ -374,8 +372,7 @@ async def run_turn(
             yield Event("message", Turn(text=reply))
             return
 
-        # Function responses go back under role="user". It reads oddly; it is what
-        # the API expects.
+        # Function responses go back under role="user". It is what API expects.
         history.append(types.Content(role="user", parts=parts))
 
         # Go around the loop again so Gemini can read the tool results and respond.

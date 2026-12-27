@@ -76,9 +76,11 @@ def sse_event(kind: str, payload: dict) -> str:
 
 
 def event_payload(event: Event) -> dict:
+    
     """Convert internal loop events into JSON-safe values for the browser."""
+
     if event.kind in {"tool_call", "tool_result"}:
-        call: ToolCall = event.payload
+        call: ToolCall = event.payload # variable annotation with a type hint.
         payload = {"name": call.name, "args": call.args}
         if event.kind == "tool_result":
             payload["result"] = call.result

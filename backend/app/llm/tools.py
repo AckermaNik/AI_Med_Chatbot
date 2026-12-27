@@ -14,7 +14,6 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
-from app.config import get_settings
 from app.engine.matching import match_phrases
 from app.engine.repository import diagnose as run_diagnose
 from app.engine.repository import recommend_specialty, resolve_names
@@ -44,17 +43,17 @@ class SearchSymptomsArgs(BaseModel):
 
 class DiagnoseArgs(BaseModel):
     symptom_names: list[str] = Field(
-        description="Canonical symptom names returned by search_symptoms."
+        description="Canonical symptom names returned by search_symptoms function."
     )
 
 
 class DiseaseArgs(BaseModel):
-    disease_slug: str = Field(description="Disease slug returned by diagnose.")
+    disease_slug: str = Field(description="Disease slug returned by diagnose function.")
 
 
 class SpecialtyArgs(BaseModel):
     disease_slug: str | None = Field(
-        default=None, description="Disease slug returned by diagnose, if known."
+        default=None, description="Disease slug returned by diagnose function, if known."
     )
     symptom_names: list[str] = Field(
         default_factory=list,
@@ -183,14 +182,13 @@ async def recommend_specialty_tool(
 # --------------------------------------------------------------------------- #
 # registry
 # --------------------------------------------------------------------------- #
-# yes!! I have been vomiting a bit and i have a running and a stuffy nose too...
 TOOLS: dict[str, tuple[type[BaseModel], Any, str]] = {
     "search_symptoms": (
         SearchSymptomsArgs,
         search_symptoms,
         "Resolve the user's own words into canonical symptoms from the database. "
         "Always call this before diagnose. Extract every distinct symptom from the "
-        "user's message and provide one phrase for each; for example, stuffed nose "
+        "user's message or the user's positive repsonse to your question about symptom/symptoms and provide one phrase for each; for example, stuffed nose "
         "and runny nose are two phrases and must both be considered.",
     ),
     "diagnose": (
@@ -234,9 +232,8 @@ def declarations() -> list[types.FunctionDeclaration]:
 
 
 async def dispatch(session: AsyncSession, name: str, args: dict) -> dict:
-    """Validate then run. Invalid arguments come back as an error the model can
-    read and retry from, rather than raising and killing the conversation."""
-    entry = TOOLS.get(name)
+
+    entry = TOOLS.get(name) #get the tool
     if entry is None:
         return {"error": f"Unknown tool {name!r}. Available: {list(TOOLS)}"}
 

@@ -25,6 +25,12 @@ If search_symptoms function failed return a message saying that you were not abl
 say so plainly. Never fall back on your own medical knowledge to name a condition.
 - If diagnose returns a discriminating_symptom and is_confident is false, ask the \
 user about that ONE symptom in plain language. Do not read out the slug.
+- When you ask a follow-up question about a symptom, remember which symptom you asked about. \
+If the user clearly confirms it (for example, “yes” or “I do”), call search_symptoms with that symptom \
+so it is added to the user's symptoms. If the user clearly denies it (for example, “no” or “I don't”), \
+do not add it; continue using the symptoms the user has already confirmed and \
+call diagnose again if needed. If the answer is unclear or refers to several symptoms ambiguously,\
+ask a brief clarifying question instead of assuming.
 - Once confident, call recommend_specialty and close with which specialty to see. \
 The tool returns at most two recommendations in order. Do not add General \
 Practice when the tool returns only one specialist.

@@ -1,6 +1,6 @@
 """Database access for the ranking engine.
 
-    Support(d, s) = (Number of times Disease appears with Symptom s) / (Total number of times Disease appears in general)
+    Support(d, s) = (Number of times disease_d appears with symptom_s) / (Total number of symptoms disease d has )
 
 Kept deliberately separate from scoring.py: everything here touches Postgres,
 everything there is pure. That split is what lets the maths be unit-tested with
@@ -46,7 +46,7 @@ async def load_candidates(
     session: AsyncSession, symptom_ids: set[int]
 ) -> list[DiseaseProfile]:
 
-    """Builds the relationship between diseases and symptoms"""
+    """Builds the relationship between a disease and user's reported symptoms"""
     if not symptom_ids:
         return []
 
@@ -200,6 +200,11 @@ async def diagnose(
     symptom_ids: set[int],
     config: ScoringConfig | None = None,
 ) -> Ranking:
+    
+    """ It returns a fully populated Ranking object containing the 5 top candidates 
+    and the next symptom to question among 2 other fields. 
+    """
+    
     config = config or get_settings().scoring
     symptoms = await load_symptoms(session) #load ALL symptoms of the dataset
     profiles = await load_candidates(session, symptom_ids) # load disease candidates based on user's symptoms

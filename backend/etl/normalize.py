@@ -141,9 +141,10 @@ def classify(a: str, b: str) -> tuple[str, str]:
     # words sit on opposite ends of the same axis.
     if len(wa) == len(wb): # it checks if the phrases have the exact same number of words
         diffs = [(x, y) for x, y in zip(wa, wb) if x != y] # It pairs the words up side-by-side and only keeps the pairs that do not match
-        if len(diffs) == 1: # checks if there is exactly one difference between the two phrases.
+        if len(diffs) == 1: # checks if there is exactly 1 difference between the two phrases.
             x, y = diffs[0]
             px, py = POLARITY.get(x), POLARITY.get(y)
+            # high vs low polarity comparison
             if px and py and px != py and px.split(":")[0] == py.split(":")[0]:
                 return "reject", f"polarity opposite ({x} vs {y})"
 
@@ -154,12 +155,15 @@ def classify(a: str, b: str) -> tuple[str, str]:
 
     # --- rule 1c: same words, different order ------------------------------
     # 'swelling joints' vs 'joint swelling'. Word order carries no meaning here.
-    # Turn prular words to singular ('joints' vs 'joint')
+    # Removes the final s (plural) from longer words ('joints' vs 'joint')
     stem = lambda ws: {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in ws}  # noqa: E731
     if sa == sb or stem(sa) == stem(sb):
         return "merge", "same tokens, different order"
 
     # --- rule 2: modifier position -----------------------------------------
+    # "abdominal pain" vs "lower abdominal pain"
+    # "typhoid" vs "typhoid fever"
+    # "arthritis" vs "septic arthritis"
     shorter, longer = (wa, wb) if len(wa) < len(wb) else (wb, wa)
     if set(shorter) < set(longer): # Are all the words in the shorter list perfectly contained inside the longer list
         head = shorter[0] # It grabs the very first word of the short phrase
@@ -167,7 +171,6 @@ def classify(a: str, b: str) -> tuple[str, str]:
         extra_before = longer[:first_shared] # creates a list of any words that appeared before that anchor point
         extra_after = [w for w in longer[first_shared:] if w not in set(shorter)] # slices off anything that came before the shared anchor word and is not in the shorter phrase
 
-        # body site: 'lower abdominal pain', 'septic arthritis', 'arm cramps'.
         if extra_before:
             return (
                 "reject",
@@ -180,7 +183,6 @@ def classify(a: str, b: str) -> tuple[str, str]:
                 f"prepositional qualifier ({' '.join(extra_after)}) - names a site or cause",
             )
 
-        # example: muscle pain symptom
         if extra_after:
             return "merge", f"trailing qualifier ({' '.join(extra_after)}) - semantic no-op"
 
@@ -298,6 +300,8 @@ def reconcile(vocab: Vocabulary) -> Vocabulary:
 
     # For every candidate in Dataset B, search Dataset A for the closest match. 
     for candidate in candidates:
+        
+        # Fuzzy matching finds a similar name
         hit = process.extractOne(
             candidate, targets, scorer=fuzz.token_set_ratio, score_cutoff=FUZZY_THRESHOLD
         )
@@ -308,7 +312,9 @@ def reconcile(vocab: Vocabulary) -> Vocabulary:
         a_words, b_words = set(match.split()), set(candidate.split())
         relation = "subset" if (a_words <= b_words or b_words <= a_words) else "variant"
         
-        verdict, reason = classify(match, candidate) # decide if the two words MEAN the same thing
+        # classify() checks the rules to determine if they medically mean the same
+        # for instance "arthritis" vs "septic arthritis" have high similarity score but they are diff conditions
+        verdict, reason = classify(match, candidate)
 
         vocab.proposals.append(
             Proposal(
@@ -322,7 +328,7 @@ def reconcile(vocab: Vocabulary) -> Vocabulary:
             )
         )
 
-    # Anything still needing a human first, then merges, then rejects.
+    # Anything needs a human first, then merges, then rejects.
     order = {"review": 0, "merge": 1, "reject": 2}
     vocab.proposals.sort(key=lambda p: (order[p.verdict], -p.ratio)) # sorts the entire list of proposals so that everything flagged for "review" goes to the very top
     return vocab

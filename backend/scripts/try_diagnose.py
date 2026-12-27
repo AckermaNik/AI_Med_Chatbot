@@ -29,7 +29,10 @@ from app.engine.safety import check_red_flags  # noqa: E402
 
 
 async def main() -> int:
-    parser = argparse.ArgumentParser()
+    
+    # python script.py slug_1 slug_2 --mu 0.5 --lambda 0.2 --top-k 10
+    parser = argparse.ArgumentParser() # takes values from the command line
+    
     parser.add_argument("slugs", nargs="+")
     parser.add_argument("--mu", type=float)
     parser.add_argument("--lambda", dest="lam", type=float)

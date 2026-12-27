@@ -1,5 +1,5 @@
 """It takes a list of symptoms a user typed in, compares it against a library of diseases, 
-and ranks them purely using math—no AI guessing, just hard numbers.
+and ranks them purely using math —no AI guessing- , just hard numbers.
 
 Everything here is a pure function over plain data structures, which is why it can
 be unit-tested exhaustively without Postgres running. The repository layer is
@@ -48,12 +48,13 @@ class SymptomInfo:
 
 @dataclass(frozen=True)
 class DiseaseProfile:
-    """One disease and its symptom support distribution."""
+    """One disease and its symptom support distribution of symptoms associated with that disease."""
 
     id: int                       # The unique database ID for the disease
     slug: str                     # The URL-friendly string (e.g., "common-cold")
     name: str                     # The human-readable name (e.g., "Common Cold")
-    support: dict[int, float]     # symptom_id -> Probability the disease causes it (0.0 to 1.0)
+    support: dict[int, float]     # support contains the candidate disease’s full symptom list, including symptoms the user did not report
+                                  # symptom_id -> Probability the disease causes it (0.0 to 1.0)
     low_evidence: bool = False    # True if the database barely has any data on this disease
 
 
@@ -84,7 +85,7 @@ class Candidate:
 
 @dataclass
 class Ranking:
-    candidates: list[Candidate]   # The final, sorted, MMR-filtered list of diseases to show the user
+    candidates: list[Candidate]   # The final, sorted, MMR-filtered list of top diseases to show the user
     discriminating_symptom: str | None = None  # The slug of the single best symptom to ask the user about NEXT
     unmatched_reported: list[str] = field(default_factory=list) # Symptoms the user typed that don't match ANY of the top candidates
 
@@ -159,7 +160,7 @@ def rank(
     It computes the entire ranking pipeline: calculates the user's norm penalty, scores every disease, 
     sorts them, grabs the top pool, applies MMR to filter out redundant diseases, packages them into UI Candidates, 
     and calculates the next best question to ask.
-    It returns a fully populated Ranking object containing the top candidates and the next question.
+    It returns a fully populated Ranking object containing the 5 top candidates and the next symptom to question.
     """
     known = {sid for sid in reported if sid in symptoms}
     if not known:
@@ -176,7 +177,7 @@ def rank(
     scored.sort(key=lambda pair: (-pair[0], pair[1].name))
     pool = scored[: config.mmr_pool] # 20 samples
 
-    selected = _mmr(pool, symptoms, config)
+    selected = _mmr(pool, symptoms, config) # returns a list of 5 (score, DiseaseProfile) tuples
 
     candidates = [
         _explain(score, profile, known, symptoms) for score, profile in selected
@@ -268,7 +269,7 @@ def _vector_norm(profile: DiseaseProfile, symptoms: dict[int, SymptomInfo]) -> f
 def similarity(
     a: DiseaseProfile, b: DiseaseProfile, symptoms: dict[int, SymptomInfo]
 ) -> float:
-    """It takes 2 different disease profiles and the symptom dictionary.
+    """It takes 2 different disease profiles and the ALL symptoms dictionary.
     It computes the true, mathematical cosine similarity between the two diseases by comparing 
     their overlapping symptoms and normalizing it against their vector lengths.
     It returns a float between 0.0 (totally unrelated) and 1.0 (identical profiles), used to penalize redundancy.
@@ -290,7 +291,7 @@ def _mmr(
     symptoms: dict[int, SymptomInfo],
     config: ScoringConfig,
 ) -> list[tuple[float, DiseaseProfile]]:
-    """It takes the top pool of scored diseases, the symptom dictionary, and the config.
+    """It takes the top pool of scored diseases, the ALL symptoms dictionary and the config.
     It computes Maximal Marginal Relevance. It iteratively picks the next best disease from the pool, but artificially 
     lowers a disease's score if it is too mathematically similar (using similarity()) to the diseases already picked.
     It returns a smaller, filtered list of 5 (score, DiseaseProfile) tuples that prioritize a diverse set of diagnoses.
@@ -330,7 +331,7 @@ def discriminating_symptom(
     reported: set[int],
     symptoms: dict[int, SymptomInfo],
 ) -> str | None:
-    """It takes the list of UI candidates, the selected top disease tuples, the user's reported symptoms, and the symptom dict.
+    """It takes the list of UI candidates, the selected top disease tuples, the user's reported symptoms and the global symptom dict.
     It computes the single best follow-up question by iterating over all unreported symptoms from the top diseases 
     and finding the one that most evenly splits the probability mass of the top diseases, weighted by the symptom's rarity.
     It returns the slug (string) of the chosen symptom, or None if no good question exists.
